@@ -29,11 +29,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Run unit tests
-        run: npm test
-
       - name: Build extension bundle
         run: npm run build
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Package VSIX
         run: npx --yes @vscode/vsce package --no-dependencies

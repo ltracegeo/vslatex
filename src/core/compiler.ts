@@ -420,9 +420,9 @@ export function buildLatexmkArgs(
   extraArgs: string[],
   mainFile: string
 ): string[] {
-  // Use forward slashes for latexmk/Perl compatibility on Windows
+  // Use forward slashes for latexmk/Perl compatibility on Windows & cross-platform basename
   const normOutDir = outDir.replace(/\\/g, '/');
-  const targetFile = path.basename(mainFile);
+  const targetFile = path.posix.basename(mainFile.replace(/\\/g, '/'));
   const args = [
     '-synctex=1',
     '-file-line-error',
