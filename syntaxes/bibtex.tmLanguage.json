@@ -1,0 +1,56 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "BibTeX",
+  "scopeName": "text.bibtex",
+  "fileTypes": ["bib"],
+  "patterns": [
+    {
+      "name": "comment.line.percentage.bibtex",
+      "match": "%.*$"
+    },
+    {
+      "name": "meta.entry.bibtex",
+      "begin": "(@[a-zA-Z]+)\\s*\\{\\s*([^,\\s]+)\\s*,",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.entry-type.bibtex" },
+        "2": { "name": "entity.name.type.entry-key.bibtex" }
+      },
+      "end": "\\}",
+      "patterns": [
+        {
+          "match": "([a-zA-Z0-9_-]+)\\s*(=)",
+          "captures": {
+            "1": { "name": "support.type.property-name.bibtex" },
+            "2": { "name": "punctuation.separator.key-value.bibtex" }
+          }
+        },
+        {
+          "name": "string.quoted.double.bibtex",
+          "begin": "\"",
+          "end": "\""
+        },
+        {
+          "name": "string.quoted.other.braces.bibtex",
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [
+            { "include": "#nested-braces" }
+          ]
+        },
+        {
+          "name": "constant.numeric.bibtex",
+          "match": "\\b\\d+\\b"
+        }
+      ]
+    }
+  ],
+  "repository": {
+    "nested-braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        { "include": "#nested-braces" }
+      ]
+    }
+  }
+}

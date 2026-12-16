@@ -1,0 +1,229 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "LaTeX",
+  "scopeName": "text.tex.latex",
+  "fileTypes": ["tex", "ltx", "sty", "cls", "dtx", "ins", "tikz"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#verbatim" },
+    { "include": "#math-display" },
+    { "include": "#math-inline" },
+    { "include": "#sections" },
+    { "include": "#begin-end" },
+    { "include": "#references" },
+    { "include": "#citations" },
+    { "include": "#packages-classes" },
+    { "include": "#commands" },
+    { "include": "#braces" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.percentage.tex",
+          "match": "(?<!\\\\)%.*$"
+        }
+      ]
+    },
+    "verbatim": {
+      "patterns": [
+        {
+          "name": "markup.raw.verbatim.latex",
+          "begin": "(\\\\begin)\\{(verbatim|lstlisting|minted|Verbatim)\\*?\\}",
+          "beginCaptures": {
+            "1": { "name": "support.function.be.latex" },
+            "2": { "name": "variable.parameter.function.latex" }
+          },
+          "end": "(\\\\end)\\{(\\2)\\*?\\}",
+          "endCaptures": {
+            "1": { "name": "support.function.be.latex" },
+            "2": { "name": "variable.parameter.function.latex" }
+          }
+        },
+        {
+          "name": "markup.raw.inline.latex",
+          "match": "\\\\verb\\*?(.)(.*?)\\1"
+        }
+      ]
+    },
+    "math-display": {
+      "patterns": [
+        {
+          "name": "meta.math.block.latex",
+          "begin": "(\\\\begin)\\{(equation|align|gather|multline|flalign|alignat|eqnarray|displaymath)\\*?\\}",
+          "beginCaptures": {
+            "1": { "name": "support.function.be.latex" },
+            "2": { "name": "variable.parameter.function.latex" }
+          },
+          "end": "(\\\\end)\\{(\\2)\\*?\\}",
+          "endCaptures": {
+            "1": { "name": "support.function.be.latex" },
+            "2": { "name": "variable.parameter.function.latex" }
+          },
+          "patterns": [
+            { "include": "#math-content" }
+          ]
+        },
+        {
+          "name": "meta.math.block.latex",
+          "begin": "\\$\\$",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.tex" } },
+          "end": "\\$\\$",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.tex" } },
+          "patterns": [
+            { "include": "#math-content" }
+          ]
+        },
+        {
+          "name": "meta.math.block.latex",
+          "begin": "\\\\\\[",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.tex" } },
+          "end": "\\\\\\]",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.tex" } },
+          "patterns": [
+            { "include": "#math-content" }
+          ]
+        }
+      ]
+    },
+    "math-inline": {
+      "patterns": [
+        {
+          "name": "meta.math.inline.latex",
+          "begin": "(?<!\\\\)\\$(?!\\$)",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.tex" } },
+          "end": "(?<!\\\\)\\$",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.tex" } },
+          "patterns": [
+            { "include": "#math-content" }
+          ]
+        },
+        {
+          "name": "meta.math.inline.latex",
+          "begin": "\\\\\\(",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.tex" } },
+          "end": "\\\\\\)",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.tex" } },
+          "patterns": [
+            { "include": "#math-content" }
+          ]
+        }
+      ]
+    },
+    "math-content": {
+      "patterns": [
+        { "include": "#comments" },
+        {
+          "name": "constant.character.math.tex",
+          "match": "\\\\[a-zA-Z]+"
+        },
+        {
+          "name": "keyword.operator.math.tex",
+          "match": "[_^&+\\-=*/<>|]"
+        },
+        {
+          "name": "constant.numeric.math.tex",
+          "match": "\\b\\d+(?:\\.\\d+)?\\b"
+        }
+      ]
+    },
+    "sections": {
+      "patterns": [
+        {
+          "name": "meta.function.section.latex",
+          "match": "(\\\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\\*?)(?:\\[([^\\]]*)\\])?\\{([^}]*)\\}",
+          "captures": {
+            "1": { "name": "support.function.section.latex" },
+            "2": { "name": "entity.name.section.latex" },
+            "3": { "name": "markup.heading.latex entity.name.section.latex" }
+          }
+        }
+      ]
+    },
+    "begin-end": {
+      "patterns": [
+        {
+          "match": "(\\\\(?:begin|end))\\{([^}]+)\\}",
+          "captures": {
+            "1": { "name": "support.function.be.latex" },
+            "2": { "name": "variable.parameter.function.latex" }
+          }
+        }
+      ]
+    },
+    "references": {
+      "patterns": [
+        {
+          "match": "(\\\\(?:label|ref|eqref|pageref|autoref|nameref|cref|Cref|vref))\\{([^}]+)\\}",
+          "captures": {
+            "1": { "name": "keyword.control.ref.latex" },
+            "2": { "name": "constant.other.reference.link.latex" }
+          }
+        }
+      ]
+    },
+    "citations": {
+      "patterns": [
+        {
+          "match": "(\\\\(?:cite|citep|citet|citeauthor|citeyear|autocite|parencite|textcite|footcite|nocite)\\*?)(?:\\[[^\\]]*\\]){0,2}\\{([^}]+)\\}",
+          "captures": {
+            "1": { "name": "keyword.control.cite.latex" },
+            "2": { "name": "constant.other.citation.latex" }
+          }
+        }
+      ]
+    },
+    "packages-classes": {
+      "patterns": [
+        {
+          "match": "(\\\\(?:documentclass|usepackage|RequirePackage|input|include|subfile|bibliography|addbibresource|bibliographystyle|includegraphics))(?:\\[([^\\]]*)\\])?\\{([^}]+)\\}",
+          "captures": {
+            "1": { "name": "keyword.control.preamble.latex" },
+            "2": { "name": "variable.parameter.latex" },
+            "3": { "name": "entity.name.type.latex" }
+          }
+        }
+      ]
+    },
+    "commands": {
+      "patterns": [
+        {
+          "name": "markup.bold.latex",
+          "match": "(\\\\textbf)\\{([^}]*)\\}",
+          "captures": {
+            "1": { "name": "support.function.general.tex" },
+            "2": { "name": "markup.bold.latex" }
+          }
+        },
+        {
+          "name": "markup.italic.latex",
+          "match": "(\\\\(?:textit|emph))\\{([^}]*)\\}",
+          "captures": {
+            "1": { "name": "support.function.general.tex" },
+            "2": { "name": "markup.italic.latex" }
+          }
+        },
+        {
+          "name": "support.function.general.tex",
+          "match": "\\\\[a-zA-Z@]+\\*?"
+        },
+        {
+          "name": "constant.character.escape.tex",
+          "match": "\\\\[^a-zA-Z\\s]"
+        }
+      ]
+    },
+    "braces": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.arguments.begin.latex",
+          "match": "\\{"
+        },
+        {
+          "name": "punctuation.definition.arguments.end.latex",
+          "match": "\\}"
+        }
+      ]
+    }
+  }
+}

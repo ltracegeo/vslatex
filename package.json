@@ -1,0 +1,820 @@
+{
+  "name": "vslatex",
+  "displayName": "VSLaTeX — Complete Offline LaTeX IDE for VS Code",
+  "description": "Full-featured local LaTeX IDE for VS Code: multi-engine compilation, live PDF.js preview, bidirectional SyncTeX, project-wide defines navigation with color swatches, file-synced review comments, visual table/figure/citation wizards, math hover previews, symbol palette, multi-file outline, linting, word count, templates, and local history.",
+  "version": "1.0.0",
+  "publisher": "vslatex",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Linters",
+    "Formatters",
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "latex",
+    "tex",
+    "pdf",
+    "synctex",
+    "bibtex",
+    "academic",
+    "math",
+    "pdflatex",
+    "xelatex",
+    "lualatex"
+  ],
+  "activationEvents": [
+    "onLanguage:latex",
+    "onLanguage:bibtex",
+    "workspaceContains:**/*.tex",
+    "onView:vslatex.outlineView",
+    "onView:vslatex.compilerView",
+    "onView:vslatex.symbolsView",
+    "onView:vslatex.bibView",
+    "onView:vslatex.historyView",
+    "onView:vslatex.commentsView",
+    "onCommand:vslatex.newFromTemplate"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "latex",
+        "aliases": [
+          "LaTeX",
+          "latex",
+          "TeX"
+        ],
+        "extensions": [
+          ".tex",
+          ".ltx",
+          ".sty",
+          ".cls",
+          ".dtx",
+          ".ins",
+          ".bbx",
+          ".cbx",
+          ".lbx",
+          ".tikz"
+        ],
+        "configuration": "./syntaxes/latex-language-configuration.json"
+      },
+      {
+        "id": "bibtex",
+        "aliases": [
+          "BibTeX",
+          "bibtex"
+        ],
+        "extensions": [
+          ".bib"
+        ],
+        "configuration": "./syntaxes/bibtex-language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "latex",
+        "scopeName": "text.tex.latex",
+        "path": "./syntaxes/latex.tmLanguage.json"
+      },
+      {
+        "language": "bibtex",
+        "scopeName": "text.bibtex",
+        "path": "./syntaxes/bibtex.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "latex",
+        "path": "./snippets/latex.json"
+      },
+      {
+        "language": "bibtex",
+        "path": "./snippets/bibtex.json"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "vslatex-sidebar",
+          "title": "VSLaTeX",
+          "icon": "media/activity-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "vslatex-sidebar": [
+        {
+          "id": "vslatex.outlineView",
+          "name": "Document Outline",
+          "contextualTitle": "LaTeX Outline"
+        },
+        {
+          "id": "vslatex.compilerView",
+          "name": "Compiler & Build",
+          "type": "webview"
+        },
+        {
+          "id": "vslatex.symbolsView",
+          "name": "Symbol Palette",
+          "type": "webview"
+        },
+        {
+          "id": "vslatex.bibView",
+          "name": "Bibliography",
+          "contextualTitle": "BibTeX References"
+        },
+        {
+          "id": "vslatex.historyView",
+          "name": "Local History",
+          "contextualTitle": "Version Snapshots"
+        },
+        {
+          "id": "vslatex.commentsView",
+          "name": "Review Comments",
+          "contextualTitle": "File-Synced Comments"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "vslatex.compile",
+        "title": "Compile LaTeX Project",
+        "category": "VSLaTeX",
+        "icon": "$(play)"
+      },
+      {
+        "command": "vslatex.compileFast",
+        "title": "Compile Fast (Draft Mode)",
+        "category": "VSLaTeX",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "vslatex.stopCompile",
+        "title": "Stop Current Compilation",
+        "category": "VSLaTeX",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "vslatex.toggleAutoCompile",
+        "title": "Toggle Auto-Compile",
+        "category": "VSLaTeX",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "vslatex.viewPdf",
+        "title": "Open Live PDF Preview",
+        "category": "VSLaTeX",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "vslatex.synctexForward",
+        "title": "SyncTeX: Jump to PDF Position",
+        "category": "VSLaTeX",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "vslatex.showLogs",
+        "title": "Show Compiler Logs & Errors",
+        "category": "VSLaTeX",
+        "icon": "$(output)"
+      },
+      {
+        "command": "vslatex.cleanAux",
+        "title": "Clean Auxiliary Files",
+        "category": "VSLaTeX",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vslatex.selectMainFile",
+        "title": "Set Main LaTeX Document",
+        "category": "VSLaTeX",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "vslatex.selectCompiler",
+        "title": "Select LaTeX Compiler Engine",
+        "category": "VSLaTeX",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "vslatex.wordCount",
+        "title": "Word Count",
+        "category": "VSLaTeX",
+        "icon": "$(symbol-number)"
+      },
+      {
+        "command": "vslatex.newFromTemplate",
+        "title": "New Project from Template",
+        "category": "VSLaTeX",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "vslatex.openTableWizard",
+        "title": "Visual Table Editor",
+        "category": "VSLaTeX",
+        "icon": "$(table)"
+      },
+      {
+        "command": "vslatex.insertFigure",
+        "title": "Insert Figure Wizard",
+        "category": "VSLaTeX",
+        "icon": "$(file-media)"
+      },
+      {
+        "command": "vslatex.addCitation",
+        "title": "Add BibTeX Entry",
+        "category": "VSLaTeX",
+        "icon": "$(book)"
+      },
+      {
+        "command": "vslatex.insertCitation",
+        "title": "Insert Citation at Cursor",
+        "category": "VSLaTeX",
+        "icon": "$(quote)"
+      },
+      {
+        "command": "vslatex.saveSnapshot",
+        "title": "Save Local History Snapshot",
+        "category": "VSLaTeX",
+        "icon": "$(history)"
+      },
+      {
+        "command": "vslatex.compareSnapshot",
+        "title": "Compare Snapshot with Current",
+        "category": "VSLaTeX",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "vslatex.restoreSnapshot",
+        "title": "Restore Snapshot",
+        "category": "VSLaTeX",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "vslatex.deleteSnapshot",
+        "title": "Delete Snapshot",
+        "category": "VSLaTeX",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vslatex.exportZip",
+        "title": "Download Source as ZIP",
+        "category": "VSLaTeX",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "vslatex.downloadPdf",
+        "title": "Save Copy of Compiled PDF",
+        "category": "VSLaTeX",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "vslatex.refreshOutline",
+        "title": "Refresh Document Outline",
+        "category": "VSLaTeX",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "vslatex.refreshBib",
+        "title": "Refresh Bibliography",
+        "category": "VSLaTeX",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "vslatex.formatBold",
+        "title": "Toggle Bold (\\textbf)",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.formatItalic",
+        "title": "Toggle Italic (\\textit)",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.formatUnderline",
+        "title": "Toggle Underline (\\underline)",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.formatCode",
+        "title": "Toggle Monospace (\\texttt)",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.formatMath",
+        "title": "Wrap in Inline Math ($...$)",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.insertEnvironment",
+        "title": "Wrap / Insert Environment",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.toggleComment",
+        "title": "Toggle LaTeX Comment",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.surroundCommand",
+        "title": "Surround Selection with Command",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.checkEnvironment",
+        "title": "Check TeX Distribution & Tools",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.comments.reply",
+        "title": "Add Comment / Reply",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.comments.edit",
+        "title": "Edit Comment",
+        "category": "VSLaTeX",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "vslatex.comments.save",
+        "title": "Save Comment",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.comments.cancelEdit",
+        "title": "Cancel Edit",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.comments.deleteComment",
+        "title": "Delete Comment",
+        "category": "VSLaTeX",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vslatex.comments.resolve",
+        "title": "Resolve Thread",
+        "category": "VSLaTeX",
+        "icon": "$(check)"
+      },
+      {
+        "command": "vslatex.comments.reopen",
+        "title": "Reopen Thread",
+        "category": "VSLaTeX",
+        "icon": "$(comment-unresolved)"
+      },
+      {
+        "command": "vslatex.comments.deleteThread",
+        "title": "Delete Comment Thread",
+        "category": "VSLaTeX",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "vslatex.comments.reveal",
+        "title": "Jump to Comment",
+        "category": "VSLaTeX"
+      },
+      {
+        "command": "vslatex.comments.toggleResolved",
+        "title": "Toggle Resolved Comments in Editor",
+        "category": "VSLaTeX",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "vslatex.comments.setAuthor",
+        "title": "Set Comment Author Name",
+        "category": "VSLaTeX",
+        "icon": "$(person)"
+      },
+      {
+        "command": "vslatex.comments.refresh",
+        "title": "Refresh Comments",
+        "category": "VSLaTeX",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "vslatex.compile",
+          "when": "editorLangId == latex || editorLangId == bibtex",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.viewPdf",
+          "when": "editorLangId == latex || editorLangId == bibtex",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vslatex.synctexForward",
+          "when": "editorLangId == latex",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vslatex.openTableWizard",
+          "when": "editorLangId == latex",
+          "group": "navigation@4"
+        },
+        {
+          "command": "vslatex.wordCount",
+          "when": "editorLangId == latex",
+          "group": "navigation@5"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "vslatex.synctexForward",
+          "when": "editorLangId == latex",
+          "group": "vslatex@1"
+        },
+        {
+          "command": "vslatex.formatBold",
+          "when": "editorLangId == latex",
+          "group": "vslatex@2"
+        },
+        {
+          "command": "vslatex.formatItalic",
+          "when": "editorLangId == latex",
+          "group": "vslatex@3"
+        },
+        {
+          "command": "vslatex.insertEnvironment",
+          "when": "editorLangId == latex",
+          "group": "vslatex@4"
+        },
+        {
+          "command": "vslatex.openTableWizard",
+          "when": "editorLangId == latex",
+          "group": "vslatex@5"
+        },
+        {
+          "command": "vslatex.insertFigure",
+          "when": "editorLangId == latex",
+          "group": "vslatex@6"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "vslatex.compile",
+          "when": "view == vslatex.outlineView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.viewPdf",
+          "when": "view == vslatex.outlineView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vslatex.refreshOutline",
+          "when": "view == vslatex.outlineView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vslatex.addCitation",
+          "when": "view == vslatex.bibView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.refreshBib",
+          "when": "view == vslatex.bibView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vslatex.saveSnapshot",
+          "when": "view == vslatex.historyView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.comments.toggleResolved",
+          "when": "view == vslatex.commentsView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.comments.setAuthor",
+          "when": "view == vslatex.commentsView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vslatex.comments.refresh",
+          "when": "view == vslatex.commentsView",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "vslatex.insertCitation",
+          "when": "view == vslatex.bibView && viewItem == bibEntry",
+          "group": "inline@1"
+        },
+        {
+          "command": "vslatex.compareSnapshot",
+          "when": "view == vslatex.historyView && viewItem == snapshot",
+          "group": "inline@1"
+        },
+        {
+          "command": "vslatex.restoreSnapshot",
+          "when": "view == vslatex.historyView && viewItem == snapshot",
+          "group": "inline@2"
+        },
+        {
+          "command": "vslatex.deleteSnapshot",
+          "when": "view == vslatex.historyView && viewItem == snapshot",
+          "group": "inline@3"
+        },
+        {
+          "command": "vslatex.comments.resolve",
+          "when": "view == vslatex.commentsView && viewItem == commentThreadOpen",
+          "group": "inline@1"
+        },
+        {
+          "command": "vslatex.comments.reopen",
+          "when": "view == vslatex.commentsView && viewItem == commentThreadResolved",
+          "group": "inline@1"
+        },
+        {
+          "command": "vslatex.comments.deleteThread",
+          "when": "view == vslatex.commentsView && (viewItem == commentThreadOpen || viewItem == commentThreadResolved)",
+          "group": "inline@2"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "vslatex.comments.reply",
+          "when": "commentController == vslatex-comments",
+          "group": "inline"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "vslatex.comments.resolve",
+          "when": "commentController == vslatex-comments && commentThread == vslatexThreadOpen",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.comments.reopen",
+          "when": "commentController == vslatex-comments && commentThread == vslatexThreadResolved",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vslatex.comments.deleteThread",
+          "when": "commentController == vslatex-comments",
+          "group": "navigation@2"
+        }
+      ],
+      "comments/comment/title": [
+        {
+          "command": "vslatex.comments.edit",
+          "when": "commentController == vslatex-comments && comment == vslatexComment",
+          "group": "group@1"
+        },
+        {
+          "command": "vslatex.comments.deleteComment",
+          "when": "commentController == vslatex-comments && comment == vslatexComment",
+          "group": "group@2"
+        }
+      ],
+      "comments/comment/context": [
+        {
+          "command": "vslatex.comments.save",
+          "when": "commentController == vslatex-comments && comment == vslatexComment",
+          "group": "inline@1"
+        },
+        {
+          "command": "vslatex.comments.cancelEdit",
+          "when": "commentController == vslatex-comments && comment == vslatexComment",
+          "group": "inline@2"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "vslatex.compile",
+        "key": "ctrl+alt+b",
+        "mac": "cmd+alt+b",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.viewPdf",
+        "key": "ctrl+alt+v",
+        "mac": "cmd+alt+v",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.synctexForward",
+        "key": "ctrl+alt+j",
+        "mac": "cmd+alt+j",
+        "when": "editorLangId == latex"
+      },
+      {
+        "command": "vslatex.formatBold",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "editorTextFocus && editorLangId == latex"
+      },
+      {
+        "command": "vslatex.formatItalic",
+        "key": "ctrl+shift+i",
+        "mac": "cmd+shift+i",
+        "when": "editorTextFocus && editorLangId == latex"
+      },
+      {
+        "command": "vslatex.formatMath",
+        "key": "ctrl+shift+m",
+        "mac": "cmd+shift+m",
+        "when": "editorTextFocus && editorLangId == latex"
+      }
+    ],
+    "configuration": {
+      "title": "VSLaTeX",
+      "properties": {
+        "vslatex.compiler.engine": {
+          "type": "string",
+          "enum": [
+            "pdflatex",
+            "xelatex",
+            "lualatex",
+            "latex",
+            "tectonic"
+          ],
+          "default": "pdflatex",
+          "description": "LaTeX compiler engine to use."
+        },
+        "vslatex.compiler.useLatexmk": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use latexmk when available to automatically manage multi-pass builds and bibliography runs. Falls back to built-in multi-pass orchestration if latexmk is not installed."
+        },
+        "vslatex.compiler.bibEngine": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "bibtex",
+            "biber"
+          ],
+          "default": "auto",
+          "description": "Bibliography processor. 'auto' detects biblatex/biber vs natbib/bibtex automatically."
+        },
+        "vslatex.compiler.autoCompile": {
+          "type": "string",
+          "enum": [
+            "onSave",
+            "onType",
+            "off"
+          ],
+          "default": "onSave",
+          "description": "Automatically recompile LaTeX documents on save, while typing (debounced), or manually only."
+        },
+        "vslatex.compiler.autoCompileDebounceMs": {
+          "type": "number",
+          "default": 1500,
+          "minimum": 300,
+          "description": "Debounce delay in milliseconds when autoCompile is set to 'onType'."
+        },
+        "vslatex.compiler.fastDraftMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fast [draft] mode: skips image rendering and runs single-pass compilation for rapid iteration."
+        },
+        "vslatex.compiler.stopOnFirstError": {
+          "type": "boolean",
+          "default": false,
+          "description": "Halt compilation immediately upon encountering the first LaTeX error (-halt-on-error)."
+        },
+        "vslatex.compiler.shellEscape": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable --shell-escape (required for packages like minted or svg). Use only with trusted documents."
+        },
+        "vslatex.compiler.outputDirectory": {
+          "type": "string",
+          "default": ".out",
+          "description": "Output directory for compiled PDF and auxiliary files (default: '.out'). Leave empty to output alongside the main .tex file."
+        },
+        "vslatex.compiler.mainFile": {
+          "type": "string",
+          "default": "",
+          "description": "Explicit path to the main .tex file (relative to workspace root). Leave empty for automatic detection."
+        },
+        "vslatex.compiler.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Additional command-line flags passed to the LaTeX engine."
+        },
+        "vslatex.compiler.customTexBinDir": {
+          "type": "string",
+          "default": "",
+          "description": "Optional directory containing TeX binaries (pdflatex, xelatex, etc.) if not on system PATH."
+        },
+        "vslatex.pdf.defaultZoom": {
+          "type": "string",
+          "enum": [
+            "page-width",
+            "page-fit",
+            "0.75",
+            "1.0",
+            "1.25",
+            "1.5",
+            "2.0"
+          ],
+          "default": "page-width",
+          "description": "Default zoom mode for the integrated PDF previewer."
+        },
+        "vslatex.pdf.theme": {
+          "type": "string",
+          "enum": [
+            "light",
+            "dark",
+            "sepia"
+          ],
+          "default": "light",
+          "description": "PDF page rendering theme (light, dark/inverted, or sepia)."
+        },
+        "vslatex.pdf.openOnCompile": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically open the PDF preview panel when compilation succeeds for the first time."
+        },
+        "vslatex.lint.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable real-time built-in LaTeX linting (unmatched environments, undefined refs/cites, duplicate labels, typography)."
+        },
+        "vslatex.lint.useChktex": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also run chktex on save if available on PATH."
+        },
+        "vslatex.hover.mathPreview": {
+          "type": "boolean",
+          "default": true,
+          "description": "Render live SVG previews when hovering over LaTeX math expressions."
+        },
+        "vslatex.editor.autoCloseEnvironment": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically insert matching \\end{...} when typing \\begin{...}."
+        },
+        "vslatex.editor.smartItemEnter": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically insert \\item when pressing Enter inside itemize/enumerate environments."
+        },
+        "vslatex.history.autoSnapshotOnCompile": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically save a local history snapshot on each successful compile."
+        },
+        "vslatex.history.maxSnapshots": {
+          "type": "number",
+          "default": 50,
+          "minimum": 5,
+          "description": "Maximum number of local history snapshots to retain."
+        },
+        "vslatex.comments.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline line-anchored review comments synced via .vslatex-comments/ files (works seamlessly with Google Drive for Desktop)."
+        },
+        "vslatex.comments.authorName": {
+          "type": "string",
+          "default": "",
+          "description": "Display name shown on your review comments. Leave empty to use your OS username."
+        },
+        "vslatex.comments.showResolved": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show resolved comment threads inline in the editor."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "vscode:prepublish": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "mathjax-full": "^3.2.2",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
