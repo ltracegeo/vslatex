@@ -36,6 +36,17 @@
 - A local TeX distribution for compiling PDFs: **TeX Live**, **MiKTeX**, or **Tectonic**.
 - Run `VSLaTeX: Check TeX Distribution & Tools` from the Command Palette to verify detected binaries.
 
+## Troubleshooting
+
+### Windows: `latexmk` fails with "The script engine could not be found" or Perl not found
+
+`latexmk` is a Perl script and requires Perl to be installed and available on your system `PATH` (MiKTeX does not bundle Perl by default).
+
+1. Install **[Strawberry Perl](https://strawberryperl.com/)** on Windows.
+2. **Completely close and reopen VS Code** (all windows) so it picks up the updated `PATH` environment variable.
+3. If `latexmk` still fails to find Perl after restarting VS Code, **restart your PC** so Windows refreshes the system environment variables for all processes.
+4. *(Optional workaround)* If you prefer not to install Perl, disable `vslatex.compiler.useLatexmk` in VS Code Settings to use VSLaTeX's built-in multi-pass compiler (`pdflatex`/`xelatex`/`lualatex` + `bibtex`/`biber`).
+
 ## Development
 
 ```bash
