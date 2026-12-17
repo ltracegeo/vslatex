@@ -64,6 +64,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(outputChannel, compileDiagnostics, linter);
 
   let lastCompileResult: CompileResult | null = null;
+  let isCompileRunning = false;
+  let isSavingBeforeCompile = false;
+  let pendingCompileOptions: { fastDraft?: boolean } | null = null;
   let onTypeTimer: NodeJS.Timeout | undefined;
   let lintTimer: NodeJS.Timeout | undefined;
 
@@ -270,13 +273,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
   };
 
-  // --- Core Compile Orchestrator ---
-  const runCompile = async (options?: { fastDraft?: boolean }): Promise<CompileResult | null> => {
-    // Save dirty LaTeX/BibTeX buffers before compiling
-    for (const doc of vscode.workspace.textDocuments) {
-      if (doc.isDirty && (doc.languageId === 'latex' || doc.languageId === 'bibtex') && doc.uri.scheme === 'file') {
-        await doc.save();
+  // --- Core Compile Orchestrator (serialized with single-slot coalescing queue) ---
+  const executeSingleCompile = async (options?: { fastDraft?: boolean }): Promise<CompileResult | null> => {
+    // Save dirty LaTeX/BibTeX buffers before compiling without re-triggering auto-compile
+    isSavingBeforeCompile = true;
+    try {
+      for (const doc of vscode.workspace.textDocuments) {
+        if (doc.isDirty && (doc.languageId === 'latex' || doc.languageId === 'bibtex') && doc.uri.scheme === 'file') {
+          await doc.save();
+        }
       }
+    } finally {
+      isSavingBeforeCompile = false;
     }
 
     const mainFile = await projectIndex.detectMainFile();
@@ -292,7 +300,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
     const result = await compiler.compile(mainFile, options);
     lastCompileResult = result;
-    PdfViewerPanel.currentPanel?.setCompiling(false);
+    // Keep spinner active if another compile is already queued right behind this one
+    if (!pendingCompileOptions) {
+      PdfViewerPanel.currentPanel?.setCompiling(false);
+    }
     synctex.clearCache();
 
     publishCompileDiagnostics(result.parsedLog);
@@ -313,7 +324,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
 
     if (result.cancelled) {
-      compileStatus.text = '$(circle-slash) Cancelled';
+      if (!pendingCompileOptions) {
+        compileStatus.text = '$(circle-slash) Cancelled';
+      }
       return result;
     }
 
@@ -352,6 +365,32 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return result;
   };
 
+  const runCompile = async (options?: { fastDraft?: boolean }): Promise<CompileResult | null> => {
+    if (isCompileRunning) {
+      // Coalesce rapid Ctrl+S saves while a build is already running instead of killing mid-write
+      pendingCompileOptions = options ?? {};
+      compileStatus.text = '$(sync~spin) Compiling (queued)...';
+      return null;
+    }
+
+    isCompileRunning = true;
+    let latestResult: CompileResult | null = null;
+    let nextOpts: { fastDraft?: boolean } | undefined = options;
+    try {
+      while (true) {
+        latestResult = await executeSingleCompile(nextOpts);
+        if (!pendingCompileOptions) break;
+        nextOpts = pendingCompileOptions;
+        pendingCompileOptions = null;
+      }
+    } finally {
+      isCompileRunning = false;
+      pendingCompileOptions = null;
+      PdfViewerPanel.currentPanel?.setCompiling(false);
+    }
+    return latestResult;
+  };
+
   const resolveExistingPdfPath = (mainFile: string | null): string | null => {
     const candidates: Array<string | null | undefined> = [];
     if (mainFile) {
@@ -379,6 +418,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('vslatex.compile', () => runCompile()),
     vscode.commands.registerCommand('vslatex.compileFast', () => runCompile({ fastDraft: true })),
     vscode.commands.registerCommand('vslatex.stopCompile', () => {
+      pendingCompileOptions = null;
       compiler.stop();
       vscode.window.showInformationMessage('VSLaTeX: Compilation stopped.');
     }),
@@ -840,7 +880,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       refreshStatusBars();
 
       const cfg = getConfig();
-      if (cfg.autoCompile === 'onSave') {
+      if (cfg.autoCompile === 'onSave' && !isSavingBeforeCompile) {
         void runCompile();
       }
     }),

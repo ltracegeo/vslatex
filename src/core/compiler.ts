@@ -69,6 +69,7 @@ export const AUX_EXTENSIONS = [
 export class LatexCompiler {
   private currentProc: cp.ChildProcess | null = null;
   private isCompilingFlag = false;
+  private activeRunId = 0;
   private outputChannel: vscode.OutputChannel;
   private _onDidChangeState = new vscode.EventEmitter<{ compiling: boolean }>();
   public readonly onDidChangeState = this._onDidChangeState.event;
@@ -168,6 +169,7 @@ export class LatexCompiler {
       this.stop();
     }
 
+    const runId = ++this.activeRunId;
     const startTime = Date.now();
     const cfg = getConfig();
     const engine = cfg.engine;
@@ -349,9 +351,11 @@ export class LatexCompiler {
         parsedLog,
       };
     } finally {
-      this.isCompilingFlag = false;
-      this.currentProc = null;
-      this._onDidChangeState.fire({ compiling: false });
+      if (this.activeRunId === runId) {
+        this.isCompilingFlag = false;
+        this.currentProc = null;
+        this._onDidChangeState.fire({ compiling: false });
+      }
     }
   }
 

@@ -509,6 +509,11 @@ export class PdfViewerPanel {
     let pageWrappers = [];
     let pageViewports = [];
     let renderGeneration = 0;
+    let isRendering = false;
+    let savedScrollRatioY = 0;
+    let savedScrollLeft = 0;
+    let lastRenderWidth = 0;
+    let lastRenderHeight = 0;
     let logsData = { errors: [], warnings: [], info: [], rawLog: '' };
     let activeLogTab = 'all';
     let searchHits = [];
@@ -558,85 +563,123 @@ export class PdfViewerPanel {
     async function renderAllPages(preserveScroll = true) {
       if (!pdfDoc) return;
       const gen = ++renderGeneration;
-      const prevScrollRatioY = preserveScroll && viewerContainer.scrollHeight > 0
-        ? viewerContainer.scrollTop / viewerContainer.scrollHeight
-        : 0;
-      const prevScrollLeft = viewerContainer.scrollLeft;
+      // Capture current scroll only if not already mid-render (avoids reading 0 from a cleared container)
+      if (preserveScroll && !isRendering && viewerContainer.scrollHeight > 0 && pageWrappers.length > 1) {
+        savedScrollRatioY = viewerContainer.scrollTop / viewerContainer.scrollHeight;
+        savedScrollLeft = viewerContainer.scrollLeft;
+      }
+      const targetRatioY = preserveScroll ? savedScrollRatioY : 0;
+      const targetScrollLeft = preserveScroll ? savedScrollLeft : 0;
+      isRendering = true;
 
-      const firstPage = await pdfDoc.getPage(1);
-      if (gen !== renderGeneration) return;
-      currentScale = await computeScale(firstPage);
-
-      viewerContainer.innerHTML = '';
-      pageWrappers = [];
-      pageViewports = [];
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-
-      for (let p = 1; p <= pdfDoc.numPages; p++) {
+      try {
+        const firstPage = await pdfDoc.getPage(1);
         if (gen !== renderGeneration) return;
-        const page = await pdfDoc.getPage(p);
-        const viewport = page.getViewport({ scale: currentScale });
-        pageViewports[p] = { viewport, scale: currentScale, unscaledHeight: viewport.height / currentScale };
+        currentScale = await computeScale(firstPage);
+        lastRenderWidth = viewerContainer.clientWidth;
+        lastRenderHeight = viewerContainer.clientHeight;
 
-        const wrapper = document.createElement('div');
-        wrapper.className = 'page-wrapper';
-        wrapper.dataset.page = String(p);
-        wrapper.style.width = Math.floor(viewport.width) + 'px';
-        wrapper.style.height = Math.floor(viewport.height) + 'px';
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const pages = [];
+        const frag = document.createDocumentFragment();
+        const newWrappers = [];
+        const newViewports = [];
 
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.floor(viewport.width * dpr);
-        canvas.height = Math.floor(viewport.height * dpr);
-        canvas.style.width = Math.floor(viewport.width) + 'px';
-        canvas.style.height = Math.floor(viewport.height) + 'px';
-        wrapper.appendChild(canvas);
+        // Phase 1: Create all page placeholders with exact scaled dimensions first so scrollHeight is immediately accurate
+        for (let p = 1; p <= pdfDoc.numPages; p++) {
+          if (gen !== renderGeneration) return;
+          const page = p === 1 ? firstPage : await pdfDoc.getPage(p);
+          const viewport = page.getViewport({ scale: currentScale });
+          newViewports[p] = { viewport, scale: currentScale, unscaledHeight: viewport.height / currentScale };
 
-        const textLayerDiv = document.createElement('div');
-        textLayerDiv.className = 'text-layer';
-        wrapper.appendChild(textLayerDiv);
+          const wrapper = document.createElement('div');
+          wrapper.className = 'page-wrapper';
+          wrapper.dataset.page = String(p);
+          wrapper.style.width = Math.floor(viewport.width) + 'px';
+          wrapper.style.height = Math.floor(viewport.height) + 'px';
 
-        // Inverse SyncTeX on double-click or Ctrl+Click
-        wrapper.addEventListener('dblclick', (e) => triggerInverseSync(p, wrapper, e));
-        wrapper.addEventListener('click', (e) => {
-          if (e.ctrlKey || e.metaKey) triggerInverseSync(p, wrapper, e);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width * dpr);
+          canvas.height = Math.floor(viewport.height * dpr);
+          canvas.style.width = Math.floor(viewport.width) + 'px';
+          canvas.style.height = Math.floor(viewport.height) + 'px';
+          wrapper.appendChild(canvas);
+
+          const textLayerDiv = document.createElement('div');
+          textLayerDiv.className = 'text-layer';
+          wrapper.appendChild(textLayerDiv);
+
+          // Inverse SyncTeX on double-click or Ctrl+Click
+          wrapper.addEventListener('dblclick', (e) => triggerInverseSync(p, wrapper, e));
+          wrapper.addEventListener('click', (e) => {
+            if (e.ctrlKey || e.metaKey) triggerInverseSync(p, wrapper, e);
+          });
+
+          frag.appendChild(wrapper);
+          newWrappers[p] = wrapper;
+          pages.push({ p, page, viewport, canvas, textLayerDiv });
+        }
+
+        if (gen !== renderGeneration) return;
+        viewerContainer.innerHTML = '';
+        viewerContainer.appendChild(frag);
+        pageWrappers = newWrappers;
+        pageViewports = newViewports;
+
+        // Immediately restore scroll position BEFORE rendering canvases so the viewport never jumps to page 1
+        if (preserveScroll && targetRatioY > 0) {
+          viewerContainer.scrollTop = targetRatioY * viewerContainer.scrollHeight;
+          viewerContainer.scrollLeft = targetScrollLeft;
+        }
+        updateCurrentPageIndicator();
+
+        // Phase 2: Render canvases prioritizing pages closest to the current viewport
+        const viewCenter = viewerContainer.scrollTop + viewerContainer.clientHeight / 2;
+        const ordered = [...pages].sort((a, b) => {
+          const wa = pageWrappers[a.p];
+          const wb = pageWrappers[b.p];
+          const da = wa ? Math.abs(wa.offsetTop + wa.offsetHeight / 2 - viewCenter) : a.p;
+          const db = wb ? Math.abs(wb.offsetTop + wb.offsetHeight / 2 - viewCenter) : b.p;
+          return da - db;
         });
 
-        viewerContainer.appendChild(wrapper);
-        pageWrappers[p] = wrapper;
-
-        const ctx = canvas.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (loadingOverlay.classList.contains('visible')) {
-          loadingSub.textContent = 'Page ' + p + ' of ' + pdfDoc.numPages;
-        }
-        await page.render({ canvasContext: ctx, viewport }).promise;
-
-        // Lightweight text layer for copy & search
-        try {
-          const textContent = await page.getTextContent();
-          for (const item of textContent.items) {
-            if (!item.str) continue;
-            const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
-            const span = document.createElement('span');
-            span.textContent = item.str;
-            const fontSize = Math.hypot(tx[2], tx[3]);
-            span.style.left = tx[4] + 'px';
-            span.style.top = (tx[5] - fontSize) + 'px';
-            span.style.fontSize = fontSize + 'px';
-            textLayerDiv.appendChild(span);
+        let renderedCount = 0;
+        for (const item of ordered) {
+          if (gen !== renderGeneration) return;
+          renderedCount++;
+          const ctx = item.canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          if (loadingOverlay.classList.contains('visible')) {
+            loadingSub.textContent = 'Page ' + renderedCount + ' of ' + pdfDoc.numPages;
           }
-        } catch {}
-      }
+          await item.page.render({ canvasContext: ctx, viewport: item.viewport }).promise;
 
-      if (preserveScroll && prevScrollRatioY > 0) {
-        viewerContainer.scrollTop = prevScrollRatioY * viewerContainer.scrollHeight;
-        viewerContainer.scrollLeft = prevScrollLeft;
-      }
-      updateCurrentPageIndicator();
-      if (pendingSyncTarget) {
-        const t = pendingSyncTarget;
-        pendingSyncTarget = null;
-        applySyncTeXHighlight(t);
+          // Lightweight text layer for copy & search
+          try {
+            const textContent = await item.page.getTextContent();
+            for (const ti of textContent.items) {
+              if (!ti.str) continue;
+              const tx = pdfjsLib.Util.transform(item.viewport.transform, ti.transform);
+              const span = document.createElement('span');
+              span.textContent = ti.str;
+              const fontSize = Math.hypot(tx[2], tx[3]);
+              span.style.left = tx[4] + 'px';
+              span.style.top = (tx[5] - fontSize) + 'px';
+              span.style.fontSize = fontSize + 'px';
+              item.textLayerDiv.appendChild(span);
+            }
+          } catch {}
+        }
+
+        if (pendingSyncTarget) {
+          const t = pendingSyncTarget;
+          pendingSyncTarget = null;
+          applySyncTeXHighlight(t);
+        }
+      } finally {
+        if (gen === renderGeneration) {
+          isRendering = false;
+        }
       }
     }
 
@@ -754,7 +797,13 @@ export class PdfViewerPanel {
     }
 
     // Event bindings
-    viewerContainer.addEventListener('scroll', updateCurrentPageIndicator);
+    viewerContainer.addEventListener('scroll', () => {
+      if (!isRendering && viewerContainer.scrollHeight > 0 && pageWrappers.length > 1) {
+        savedScrollRatioY = viewerContainer.scrollTop / viewerContainer.scrollHeight;
+        savedScrollLeft = viewerContainer.scrollLeft;
+      }
+      updateCurrentPageIndicator();
+    });
     recompileBtn.addEventListener('click', () => vscode.postMessage({ type: 'recompile', fastDraft: false }));
     document.getElementById('emptyCompileBtn').addEventListener('click', () => vscode.postMessage({ type: 'recompile', fastDraft: false }));
     document.getElementById('fastBtn').addEventListener('click', () => vscode.postMessage({ type: 'recompile', fastDraft: true }));
@@ -830,9 +879,16 @@ export class PdfViewerPanel {
 
     let resizeTimer = null;
     window.addEventListener('resize', () => {
+      if (!pdfDoc) return;
       if (zoomMode === 'page-width' || zoomMode === 'page-fit') {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => renderAllPages(true), 200);
+        resizeTimer = setTimeout(() => {
+          const dw = Math.abs(viewerContainer.clientWidth - lastRenderWidth);
+          const dh = Math.abs(viewerContainer.clientHeight - lastRenderHeight);
+          if (zoomMode === 'page-width' && dw < 4) return;
+          if (zoomMode === 'page-fit' && dw < 4 && dh < 4) return;
+          renderAllPages(true);
+        }, 250);
       }
     });
 
