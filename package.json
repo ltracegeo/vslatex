@@ -2,7 +2,7 @@
   "name": "vslatex",
   "displayName": "VSLaTeX — Complete Offline LaTeX IDE for VS Code",
   "description": "Full-featured local LaTeX IDE for VS Code: multi-engine compilation, live PDF.js preview, bidirectional SyncTeX, project-wide defines navigation with color swatches, file-synced review comments, visual table/figure/citation wizards, math hover previews, symbol palette, multi-file outline, linting, word count, templates, and local history.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publisher": "LTrace",
   "license": "MIT",
   "repository": {

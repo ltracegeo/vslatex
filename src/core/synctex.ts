@@ -16,17 +16,23 @@ export interface SyncTeXInverseResult {
   column: number;
 }
 
+type SyncNodeKind = 'leaf' | 'hbox' | 'vbox';
+
 interface SyncNode {
+  kind: SyncNodeKind;
   inputTag: number;
   line: number;
   column: number;
   page: number;
   h: number; // in SyncTeX units
-  v: number; // in SyncTeX units
+  v: number; // in SyncTeX units (baseline)
   w: number;
-  ht: number;
-  d: number;
+  ht: number; // height above baseline
+  d: number;  // depth below baseline
 }
+
+// 1 PDF big point (bp) = 1/72 in = (72.27 / 72) TeX pt = 65781.76 scaled points (sp)
+const SP_PER_BP = (65536 * 72.27) / 72;
 
 interface SyncTeXData {
   unit: number;
@@ -98,21 +104,23 @@ export class SyncTeXEngine {
 
     let bestNode: SyncNode | null = null;
     let bestDist = Number.MAX_SAFE_INTEGER;
+    let bestKindRank = 99;
 
     for (const node of data.nodes) {
       if (!matchingTags.has(node.inputTag)) continue;
       const dist = Math.abs(node.line - line);
-      if (dist < bestDist) {
+      const kindRank = node.kind === 'hbox' ? 0 : node.kind === 'leaf' ? 1 : 2;
+      if (dist < bestDist || (dist === bestDist && kindRank < bestKindRank)) {
         bestDist = dist;
+        bestKindRank = kindRank;
         bestNode = node;
-        if (dist === 0) break;
+        if (dist === 0 && kindRank === 0) break;
       }
     }
 
     if (!bestNode) return null;
 
-    // Convert SyncTeX scaled points to PDF points (1 pt = 65536 sp)
-    const scale = (data.unit * (data.magnification / 1000)) / 65536;
+    const scale = (data.unit * (data.magnification / 1000)) / SP_PER_BP;
     const x = bestNode.h * scale + data.xOffset * scale;
     const y = bestNode.v * scale + data.yOffset * scale;
     const width = Math.max(20, bestNode.w * scale);
@@ -136,29 +144,62 @@ export class SyncTeXEngine {
     const data = this.loadSyncTeX(pdfPath);
     if (!data || data.nodes.length === 0) return null;
 
-    const scale = (data.unit * (data.magnification / 1000)) / 65536;
+    const scale = (data.unit * (data.magnification / 1000)) / SP_PER_BP;
     if (scale === 0) return null;
 
-    let bestNode: SyncNode | null = null;
-    let bestScore = Number.MAX_SAFE_INTEGER;
+    // Pass 1: Search leaf & hbox nodes (exact text lines/words), preferring .tex files.
+    // Pass 2: Fallback to vbox nodes only if no leaf/hbox exists on the page.
+    const findBest = (allowVbox: boolean, texOnly: boolean): SyncNode | null => {
+      let bestNode: SyncNode | null = null;
+      let bestDistSq = Number.MAX_SAFE_INTEGER;
+      let bestArea = Number.MAX_SAFE_INTEGER;
+      let bestKindRank = 99;
 
-    for (const node of data.nodes) {
-      if (node.page !== page) continue;
-      const nx = node.h * scale + data.xOffset * scale;
-      const ny = node.v * scale + data.yOffset * scale;
-      const nw = Math.max(0, node.w * scale);
-      const nh = Math.max(10, (node.ht + node.d) * scale);
+      for (const node of data.nodes) {
+        if (node.page !== page) continue;
+        if (!allowVbox && node.kind === 'vbox') continue;
 
-      // Distance from point to node bounding box (vertical weighted more heavily for lines)
-      const dx = xPt < nx ? nx - xPt : xPt > nx + nw ? xPt - (nx + nw) : 0;
-      const dy = yPt < ny - nh ? (ny - nh) - yPt : yPt > ny ? yPt - ny : 0;
-      const score = dx * dx + dy * dy * 4;
+        const file = data.inputs.get(node.inputTag);
+        if (!file) continue;
+        if (texOnly && !/\.tex$/i.test(file)) continue;
 
-      if (score < bestScore) {
-        bestScore = score;
-        bestNode = node;
+        const nx = node.h * scale + data.xOffset * scale;
+        const ny = node.v * scale + data.yOffset * scale;
+        const nw = Math.max(0, node.w * scale);
+        const nht = Math.max(8, node.ht * scale);
+        const nd = Math.max(2, node.d * scale);
+
+        // Horizontal box spans [nx, nx + nw], vertical box spans [ny - nht, ny + nd]
+        const dx = xPt < nx ? nx - xPt : xPt > nx + nw ? xPt - (nx + nw) : 0;
+        const top = ny - nht;
+        const bottom = ny + nd;
+        const dy = yPt < top ? top - yPt : yPt > bottom ? yPt - bottom : 0;
+
+        // Weight vertical distance more heavily so clicks stay on the clicked line
+        const distSq = dx * dx + dy * dy * 16;
+        const area = Math.max(1, nw) * (nht + nd);
+        const kindRank = node.kind === 'leaf' ? 0 : node.kind === 'hbox' ? 1 : 2;
+
+        const isBetter =
+          distSq < bestDistSq - 0.01 ||
+          (Math.abs(distSq - bestDistSq) <= 0.01 &&
+            (kindRank < bestKindRank || (kindRank === bestKindRank && area < bestArea)));
+
+        if (isBetter) {
+          bestDistSq = distSq;
+          bestArea = area;
+          bestKindRank = kindRank;
+          bestNode = node;
+        }
       }
-    }
+      return bestNode;
+    };
+
+    const bestNode =
+      findBest(false, true) ||
+      findBest(false, false) ||
+      findBest(true, true) ||
+      findBest(true, false);
 
     if (!bestNode) return null;
     const file = data.inputs.get(bestNode.inputTag);
@@ -259,7 +300,10 @@ export function parseSyncTeXContent(text: string, baseDir: string): SyncTeXData 
         const d = m[8] ? parseInt(m[8], 10) : 0;
 
         if (lineNum > 0) {
+          const kind: SyncNodeKind =
+            ch === '[' || ch === 'v' ? 'vbox' : ch === '(' ? 'hbox' : 'leaf';
           nodes.push({
+            kind,
             inputTag,
             line: lineNum,
             column: colNum,

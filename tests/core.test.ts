@@ -150,8 +150,11 @@ describe('SyncTeX Engine', () => {
       'X Offset:0',
       'Y Offset:0',
       '{1',
-      'h1,10:4718592,6553600:19660800,655360,0',
-      'h1,25:4718592,13107200:19660800,655360,0',
+      // Enclosing page-sized vbox pointing 30 lines below (line 55)
+      '[1,55:4718592,45875200:32768000,45875200,0',
+      'h1,10:4718592,6578176:19660800,655360,0',
+      'h1,25:4718592,13156352:19660800,655360,0',
+      ']',
       '}1',
     ].join('\n');
 
@@ -165,13 +168,14 @@ describe('SyncTeX Engine', () => {
     expect(Math.round(fwd!.x)).toBe(72);
     expect(Math.round(fwd!.y)).toBe(200);
 
+    // Clicking on line 25 must hit line 25 (leaf h-node), NOT enclosing vbox line 55
     const inv = engine.inverseSearch(pdfFile, 1, 80, 198);
     expect(inv).not.toBeNull();
     expect(inv!.line).toBe(25);
     expect(path.normalize(inv!.file)).toBe(path.normalize(texFile));
 
     const parsedDirect = parseSyncTeXContent(syncContent, tmpDir);
-    expect(parsedDirect.nodes.length).toBe(2);
+    expect(parsedDirect.nodes.length).toBe(3);
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
