@@ -208,14 +208,156 @@ export class LatexCompletionProvider implements vscode.CompletionItemProvider {
     }
 
     // 7. LaTeX command after backslash `\`
-    if (/\\[a-zA-Z]*$/.test(linePrefix)) {
-      const items: vscode.CompletionItem[] = COMMON_COMMANDS.map((c) => {
+    const cmdPrefixMatch = linePrefix.match(/(\\[a-zA-Z]*)$/);
+    if (cmdPrefixMatch) {
+      const cmdRange = new vscode.Range(
+        position.line,
+        position.character - cmdPrefixMatch[1].length,
+        position.line,
+        position.character
+      );
+
+      // Interactive VSLaTeX wizard macros (accepting erases the trigger and opens the wizard)
+      const wizardMacros: Array<{ label: string; detail: string; doc: string; command: string }> = [
+        {
+          label: '\\table',
+          detail: 'Open Visual Table Editor (VSLaTeX)',
+          doc: 'Opens the interactive Visual Table Editor and inserts the generated LaTeX table at the cursor.',
+          command: 'vslatex.openTableWizard',
+        },
+        {
+          label: '\\figure',
+          detail: 'Open Insert Figure Wizard (VSLaTeX)',
+          doc: 'Opens the Insert Figure Wizard to pick or import an image and insert a \\begin{figure} block.',
+          command: 'vslatex.insertFigure',
+        },
+        {
+          label: '\\addcite',
+          detail: 'Add New BibTeX Entry (VSLaTeX)',
+          doc: 'Opens the Bibliography Wizard to create or paste a new BibTeX entry.',
+          command: 'vslatex.addCitation',
+        },
+        {
+          label: '\\symbols',
+          detail: 'Open Symbol Palette (VSLaTeX)',
+          doc: 'Focuses the searchable VSLaTeX Math & Symbol Palette in the sidebar.',
+          command: 'vslatex.symbolsView.focus',
+        },
+      ];
+
+      const items: vscode.CompletionItem[] = wizardMacros.map((w) => {
+        const item = new vscode.CompletionItem(w.label, vscode.CompletionItemKind.Event);
+        item.insertText = '';
+        item.range = cmdRange;
+        item.filterText = w.label;
+        item.sortText = `0_${w.label}_1`;
+        item.detail = w.detail;
+        item.documentation = new vscode.MarkdownString(w.doc);
+        item.command = { command: w.command, title: w.detail };
+        return item;
+      });
+
+      // Inline LaTeX snippet macros for tables & figures with common options
+      const snippetMacros: Array<{ label: string; filter: string; sort: string; detail: string; body: string }> = [
+        {
+          label: '\\table (Snippet: Booktabs)',
+          filter: '\\table',
+          sort: '0_\\table_2',
+          detail: 'Insert booktabs table snippet with tab-stops',
+          body: [
+            '\\begin{table}[${1|htbp,H,t,b,p|}]',
+            '\t\\centering',
+            '\t\\caption{${2:Table caption}}',
+            '\t\\label{tab:${3:label}}',
+            '\t\\begin{tabular}{${4:lcc}}',
+            '\t\t\\toprule',
+            '\t\t${5:Header 1} & ${6:Header 2} & ${7:Header 3} \\\\\\\\',
+            '\t\t\\midrule',
+            '\t\t${8:Row 1} & ${9:Value} & ${10:Value} \\\\\\\\',
+            '\t\t\\bottomrule',
+            '\t\\end{tabular}',
+            '\\end{table}$0',
+          ].join('\n'),
+        },
+        {
+          label: '\\tablegrid (Snippet: Bordered Grid)',
+          filter: '\\tablegrid',
+          sort: '0_\\table_3',
+          detail: 'Insert bordered grid table snippet with \\hline',
+          body: [
+            '\\begin{table}[${1|htbp,H,t,b,p|}]',
+            '\t\\centering',
+            '\t\\caption{${2:Table caption}}',
+            '\t\\label{tab:${3:label}}',
+            '\t\\begin{tabular}{${4:|l|c|c|}}',
+            '\t\t\\hline',
+            '\t\t\\textbf{${5:Header 1}} & \\textbf{${6:Header 2}} & \\textbf{${7:Header 3}} \\\\\\\\',
+            '\t\t\\hline',
+            '\t\t${8:Row 1} & ${9:Value} & ${10:Value} \\\\\\\\',
+            '\t\t\\hline',
+            '\t\\end{tabular}',
+            '\\end{table}$0',
+          ].join('\n'),
+        },
+        {
+          label: '\\figure (Snippet: Single Figure)',
+          filter: '\\figure',
+          sort: '0_\\figure_2',
+          detail: 'Insert figure snippet with placement, width, caption & label',
+          body: [
+            '\\begin{figure}[${1|htbp,H,t,b,p|}]',
+            '\t\\centering',
+            '\t\\includegraphics[width=${2|0.8,0.6,1.0,0.5,0.9|}\\textwidth]{${3:figs/image.png}}',
+            '\t\\caption{${4:Figure caption}}',
+            '\t\\label{fig:${5:label}}',
+            '\\end{figure}$0',
+          ].join('\n'),
+        },
+        {
+          label: '\\subfigure (Snippet: Side-by-Side Figures)',
+          filter: '\\subfigure',
+          sort: '0_\\figure_3',
+          detail: 'Insert two side-by-side subfigures (subcaption)',
+          body: [
+            '\\begin{figure}[${1|htbp,H,t,b,p|}]',
+            '\t\\centering',
+            '\t\\begin{subfigure}[b]{${2:0.48}\\textwidth}',
+            '\t\t\\centering',
+            '\t\t\\includegraphics[width=\\textwidth]{${3:figs/left.png}}',
+            '\t\t\\caption{${4:Left subcaption}}',
+            '\t\t\\label{fig:${5:left}}',
+            '\t\\end{subfigure}',
+            '\t\\hfill',
+            '\t\\begin{subfigure}[b]{${2:0.48}\\textwidth}',
+            '\t\t\\centering',
+            '\t\t\\includegraphics[width=\\textwidth]{${6:figs/right.png}}',
+            '\t\t\\caption{${7:Right subcaption}}',
+            '\t\t\\label{fig:${8:right}}',
+            '\t\\end{subfigure}',
+            '\t\\caption{${9:Overall figure caption}}',
+            '\t\\label{fig:${10:combined}}',
+            '\\end{figure}$0',
+          ].join('\n'),
+        },
+      ];
+
+      for (const s of snippetMacros) {
+        const item = new vscode.CompletionItem(s.label, vscode.CompletionItemKind.Snippet);
+        item.insertText = new vscode.SnippetString(s.body);
+        item.range = cmdRange;
+        item.filterText = s.filter;
+        item.sortText = s.sort;
+        item.detail = s.detail;
+        items.push(item);
+      }
+
+      for (const c of COMMON_COMMANDS) {
         const item = new vscode.CompletionItem('\\' + c.cmd, vscode.CompletionItemKind.Function);
         item.insertText = c.snippet ? new vscode.SnippetString(c.snippet) : c.cmd;
         item.filterText = '\\' + c.cmd;
         item.detail = c.doc;
-        return item;
-      });
+        items.push(item);
+      }
 
       // Also include user-defined \newcommand macros
       for (const custom of this.projectIndex.getCustomCommands()) {

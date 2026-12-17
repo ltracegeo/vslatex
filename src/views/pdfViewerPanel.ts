@@ -384,7 +384,7 @@ export class PdfViewerPanel {
       </button>
       <button id="fastBtn" title="Fast Draft Compile">⚡</button>
       <button id="autoCompileBtn" class="pill active" title="Toggle Auto-Compile on Save">Auto: On</button>
-      <button id="logsBtn" title="Logs & Output Files">
+      <button id="logsBtn" title="Logs & Output Files (Ctrl+Alt+L)">
         Logs <span id="logsBadge" class="badge badge-ok">0</span>
       </button>
     </div>

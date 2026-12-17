@@ -32,8 +32,11 @@ import { CommentsTreeProvider, CommentThreadTreeItem } from './views/commentsTre
 import { CompilerViewProvider } from './views/compilerViewProvider';
 import { runFigureWizard } from './views/figureWizard';
 import {
+  ChangedFileTreeItem,
   compareSnapshotWithCurrent,
   HistoryTreeProvider,
+  openChangedFileDiff,
+  openMultiFileCheckpointReview,
   SnapshotTreeItem,
 } from './views/historyTreeProvider';
 import { OutlineTreeProvider } from './views/outlineTreeProvider';
@@ -55,7 +58,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const synctex = new SyncTeXEngine();
   const linter = new LatexLinter(projectIndex);
   const mathRenderer = new MathRenderer();
-  const historyManager = new HistoryManager();
+  // Store checkpoints in local VS Code workspace storage (AppData), outside Google Drive
+  const historyManager = new HistoryManager(context.storageUri?.fsPath);
 
   context.subscriptions.push(outputChannel, compileDiagnostics, linter);
 
@@ -125,8 +129,35 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const outlineProvider = new OutlineTreeProvider(projectIndex);
   const compilerViewProvider = new CompilerViewProvider(projectIndex);
   const symbolPaletteProvider = new SymbolPaletteProvider();
+  const getTrackedHistoryFiles = (): string[] => [
+    ...projectIndex.getProjectFiles(),
+    ...projectIndex.getBibFiles(),
+  ];
+
+  // Cache of last-known clean file contents so external/agent edits can be auto-checkpointed BEFORE their changes
+  const fileContentCache = new Map<string, string>();
+  const recentUserSaves = new Map<string, number>();
+  let lastAutoCheckpointTs = 0;
+
+  const syncFileContentCache = () => {
+    for (const f of getTrackedHistoryFiles()) {
+      const resolved = path.resolve(f);
+      if (fs.existsSync(resolved)) {
+        try {
+          fileContentCache.set(resolved, fs.readFileSync(resolved, 'utf8'));
+        } catch {
+          // ignore unreadable files
+        }
+      }
+    }
+  };
+
   const bibProvider = new BibTreeProvider(projectIndex);
-  const historyProvider = new HistoryTreeProvider(historyManager, getProjectRoot);
+  const historyProvider = new HistoryTreeProvider(
+    historyManager,
+    getProjectRoot,
+    getTrackedHistoryFiles
+  );
   const commentsTreeProvider = new CommentsTreeProvider(commentsController);
 
   context.subscriptions.push(
@@ -510,19 +541,94 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('vslatex.saveSnapshot', async () => {
       const root = getProjectRoot();
       if (!root) {
-        vscode.window.showWarningMessage('Open a LaTeX project folder to save snapshots.');
+        vscode.window.showWarningMessage('Open a LaTeX project folder to create a checkpoint.');
         return;
       }
       const label = await vscode.window.showInputBox({
-        prompt: 'Enter a label for this local history snapshot',
-        value: `Snapshot ${new Date().toLocaleTimeString()}`,
+        prompt: 'Enter a label for this local checkpoint (stored locally outside Google Drive)',
+        value: `Checkpoint ${new Date().toLocaleTimeString()}`,
       });
       if (label === undefined) return;
-      const files = [...projectIndex.getProjectFiles(), ...projectIndex.getBibFiles()];
+      const files = getTrackedHistoryFiles();
       const cfg = getConfig();
       const meta = historyManager.saveSnapshot(root, label, files, cfg.maxSnapshots);
+      syncFileContentCache();
       historyProvider.refresh();
-      vscode.window.showInformationMessage(`Saved snapshot "${meta.label}" (${meta.files.length} files).`);
+      vscode.window.showInformationMessage(`VSLaTeX: Saved checkpoint "${meta.label}" (${meta.files.length} files).`);
+    }),
+    vscode.commands.registerCommand('vslatex.reviewCheckpointChanges', async () => {
+      const root = getProjectRoot();
+      if (!root) {
+        vscode.window.showWarningMessage('Open a LaTeX project folder to review checkpoint changes.');
+        return;
+      }
+      await openMultiFileCheckpointReview(historyManager, root, getTrackedHistoryFiles());
+    }),
+    vscode.commands.registerCommand('vslatex.diffChangedFile', async (item?: ChangedFileTreeItem) => {
+      if (!item) return;
+      await openChangedFileDiff(item);
+    }),
+    vscode.commands.registerCommand('vslatex.acceptChangedFile', (item?: ChangedFileTreeItem) => {
+      if (!item) return;
+      historyManager.acceptFile(item.projectRoot, item.snapshot.id, item.change.relPath);
+      syncFileContentCache();
+      historyProvider.refresh();
+      vscode.window.setStatusBarMessage(`VSLaTeX: Accepted changes in ${item.change.relPath}`, 2500);
+    }),
+    vscode.commands.registerCommand('vslatex.revertChangedFile', async (item?: ChangedFileTreeItem) => {
+      if (!item) return;
+      const confirm = await vscode.window.showWarningMessage(
+        `Revert "${item.change.relPath}" back to checkpoint "${item.snapshot.label}"?`,
+        { modal: true },
+        'Revert'
+      );
+      if (confirm !== 'Revert') return;
+      historyManager.revertFile(item.projectRoot, item.snapshot.id, item.change.relPath);
+      syncFileContentCache();
+      await projectIndex.rebuild();
+      historyProvider.refresh();
+      vscode.window.setStatusBarMessage(`VSLaTeX: Reverted ${item.change.relPath}`, 2500);
+    }),
+    vscode.commands.registerCommand('vslatex.acceptAllChanges', () => {
+      const root = getProjectRoot();
+      if (!root) return;
+      const latest = historyManager.getLatestSnapshot(root);
+      if (!latest) return;
+      const changes = historyManager.getChangedFiles(root, latest.id, getTrackedHistoryFiles());
+      if (changes.length === 0) {
+        vscode.window.showInformationMessage('VSLaTeX: No pending changes since checkpoint.');
+        return;
+      }
+      for (const ch of changes) {
+        historyManager.acceptFile(root, latest.id, ch.relPath);
+      }
+      syncFileContentCache();
+      historyProvider.refresh();
+      vscode.window.showInformationMessage(`VSLaTeX: Accepted all ${changes.length} changed file(s).`);
+    }),
+    vscode.commands.registerCommand('vslatex.revertAllChanges', async () => {
+      const root = getProjectRoot();
+      if (!root) return;
+      const latest = historyManager.getLatestSnapshot(root);
+      if (!latest) return;
+      const changes = historyManager.getChangedFiles(root, latest.id, getTrackedHistoryFiles());
+      if (changes.length === 0) {
+        vscode.window.showInformationMessage('VSLaTeX: No changes to revert.');
+        return;
+      }
+      const confirm = await vscode.window.showWarningMessage(
+        `Revert all ${changes.length} modified file(s) back to checkpoint "${latest.label}"?`,
+        { modal: true },
+        'Revert All'
+      );
+      if (confirm !== 'Revert All') return;
+      for (const ch of changes) {
+        historyManager.revertFile(root, latest.id, ch.relPath);
+      }
+      syncFileContentCache();
+      await projectIndex.rebuild();
+      historyProvider.refresh();
+      vscode.window.showInformationMessage(`VSLaTeX: Reverted ${changes.length} file(s) to "${latest.label}".`);
     }),
     vscode.commands.registerCommand('vslatex.compareSnapshot', async (item?: SnapshotTreeItem) => {
       if (!item) return;
@@ -656,11 +762,77 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     })
   );
 
+  // --- External / AI Agent Edit Auto-Checkpoint Watcher ---
+  const externalEditWatcher = vscode.workspace.createFileSystemWatcher('**/*.{tex,bib}');
+  context.subscriptions.push(
+    externalEditWatcher,
+    externalEditWatcher.onDidChange((uri) => {
+      if (uri.scheme !== 'file') return;
+      const resolved = path.resolve(uri.fsPath);
+      if (resolved.includes(`${path.sep}.out${path.sep}`) || resolved.includes(`${path.sep}.vslatex-`)) {
+        return;
+      }
+
+      // Ignore saves initiated by the user in VS Code within the last 2.5 seconds
+      const lastSave = recentUserSaves.get(resolved) ?? 0;
+      if (Date.now() - lastSave < 2500) {
+        historyProvider.refresh();
+        return;
+      }
+
+      let diskContent: string;
+      try {
+        diskContent = fs.readFileSync(resolved, 'utf8');
+      } catch {
+        return;
+      }
+
+      const prevContent = fileContentCache.get(resolved);
+      if (prevContent === undefined) {
+        fileContentCache.set(resolved, diskContent);
+        return;
+      }
+      if (prevContent === diskContent) return;
+
+      const cfg = getConfig();
+      const root = getProjectRoot();
+      if (cfg.autoCheckpointOnExternalEdit && root) {
+        const now = Date.now();
+        // Debounce burst edits from an AI agent touching multiple files into one clean pre-edit checkpoint
+        if (now - lastAutoCheckpointTs > 8000) {
+          lastAutoCheckpointTs = now;
+          const files = getTrackedHistoryFiles();
+          if (!files.some((f) => path.resolve(f) === resolved)) files.push(resolved);
+          historyManager.saveSnapshot(
+            root,
+            `Before external edit (${new Date(now).toLocaleTimeString()})`,
+            files,
+            cfg.maxSnapshots,
+            { auto: true, contentOverrides: new Map(fileContentCache) }
+          );
+          vscode.window.setStatusBarMessage(
+            'VSLaTeX: Auto-checkpoint saved before external edit — open Local History to review changes.',
+            5000
+          );
+        }
+      }
+
+      fileContentCache.set(resolved, diskContent);
+      historyProvider.refresh();
+    })
+  );
+
   // --- Document Listeners (Auto-Compile, Indexing, Linting, Word Count) ---
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(async (doc) => {
       if (doc.languageId !== 'latex' && doc.languageId !== 'bibtex') return;
+      if (doc.uri.scheme === 'file') {
+        const resolved = path.resolve(doc.uri.fsPath);
+        recentUserSaves.set(resolved, Date.now());
+        fileContentCache.set(resolved, doc.getText());
+      }
       await projectIndex.rebuild(doc);
+      historyProvider.refresh();
       if (doc.languageId === 'latex') {
         linter.lintDocument(doc);
         void linter.runChktexOnSave(doc);
@@ -717,6 +889,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   // Initial project index, comments & lint
   await projectIndex.rebuild();
+  syncFileContentCache();
+  historyProvider.refresh();
   commentsController.reloadAll();
   if (vscode.window.activeTextEditor?.document.languageId === 'latex') {
     linter.lintDocument(vscode.window.activeTextEditor.document);

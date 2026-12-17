@@ -299,6 +299,58 @@ describe('History Manager & ZIP Exporter', () => {
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
+
+  it('stores checkpoints outside project dir, captures pre-edit overrides, and supports per-file diff/accept/revert', () => {
+    const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vslatex-drive-proj-'));
+    const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vslatex-appdata-'));
+    const f1 = path.join(projectDir, 'main.tex');
+    const f2 = path.join(projectDir, 'chap1.tex');
+    fs.writeFileSync(f1, 'Agent already edited main.tex', 'utf8');
+    fs.writeFileSync(f2, 'Original chap1', 'utf8');
+
+    const hm = new HistoryManager(storageDir);
+    // Simulate auto-checkpoint capturing pre-edit content of f1 from cache
+    const overrides = new Map<string, string>([[path.resolve(f1), 'Original main.tex']]);
+    const snap = hm.saveSnapshot(projectDir, 'Before external edit', [f1, f2], 20, {
+      auto: true,
+      contentOverrides: overrides,
+    });
+
+    // Ensure ZERO .vslatex-history folder was created inside the Google Drive project folder
+    expect(fs.existsSync(path.join(projectDir, '.vslatex-history'))).toBe(false);
+    expect(hm.getHistoryRoot(projectDir).startsWith(storageDir)).toBe(true);
+
+    // Modify f2 and add f3
+    fs.writeFileSync(f2, 'Agent edited chap1', 'utf8');
+    const f3 = path.join(projectDir, 'new.tex');
+    fs.writeFileSync(f3, 'Added file', 'utf8');
+
+    const changes = hm.getChangedFiles(projectDir, snap.id, [f1, f2, f3]);
+    expect(changes.map((c) => `${c.relPath}:${c.status}`)).toEqual([
+      'chap1.tex:modified',
+      'main.tex:modified',
+      'new.tex:added',
+    ]);
+
+    // Accept chap1.tex -> disappears from pending changes
+    hm.acceptFile(projectDir, snap.id, 'chap1.tex');
+    expect(hm.getChangedFiles(projectDir, snap.id, [f1, f2, f3]).map((c) => c.relPath)).toEqual([
+      'main.tex',
+      'new.tex',
+    ]);
+
+    // Revert main.tex -> restored to pre-edit override content
+    hm.revertFile(projectDir, snap.id, 'main.tex');
+    expect(fs.readFileSync(f1, 'utf8')).toBe('Original main.tex');
+
+    // Revert newly added file -> removed
+    hm.revertFile(projectDir, snap.id, 'new.tex');
+    expect(fs.existsSync(f3)).toBe(false);
+    expect(hm.getChangedFiles(projectDir, snap.id, [f1, f2])).toHaveLength(0);
+
+    fs.rmSync(projectDir, { recursive: true, force: true });
+    fs.rmSync(storageDir, { recursive: true, force: true });
+  });
 });
 
 describe('File-Synced CommentStore & Line Re-Anchoring', () => {

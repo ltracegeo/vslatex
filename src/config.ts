@@ -27,6 +27,7 @@ export interface VSLaTeXConfig {
   autoCloseEnvironment: boolean;
   smartItemEnter: boolean;
   autoSnapshotOnCompile: boolean;
+  autoCheckpointOnExternalEdit: boolean;
   maxSnapshots: number;
   commentsEnabled: boolean;
   commentsAuthorName: string;
@@ -57,6 +58,7 @@ export function getConfig(): VSLaTeXConfig {
     autoCloseEnvironment: cfg.get<boolean>('editor.autoCloseEnvironment', true),
     smartItemEnter: cfg.get<boolean>('editor.smartItemEnter', true),
     autoSnapshotOnCompile: cfg.get<boolean>('history.autoSnapshotOnCompile', false),
+    autoCheckpointOnExternalEdit: cfg.get<boolean>('history.autoCheckpointOnExternalEdit', true),
     maxSnapshots: cfg.get<number>('history.maxSnapshots', 50),
     commentsEnabled: cfg.get<boolean>('comments.enabled', true),
     commentsAuthorName: cfg.get<string>('comments.authorName', ''),

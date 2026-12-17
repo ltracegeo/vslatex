@@ -2,7 +2,7 @@
   "name": "vslatex",
   "displayName": "VSLaTeX — Complete Offline LaTeX IDE for VS Code",
   "description": "Full-featured local LaTeX IDE for VS Code: multi-engine compilation, live PDF.js preview, bidirectional SyncTeX, project-wide defines navigation with color swatches, file-synced review comments, visual table/figure/citation wizards, math hover previews, symbol palette, multi-file outline, linting, word count, templates, and local history.",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "publisher": "LTrace",
   "license": "MIT",
   "repository": {
@@ -245,9 +245,45 @@
       },
       {
         "command": "vslatex.saveSnapshot",
-        "title": "Save Local History Snapshot",
+        "title": "Create Checkpoint",
         "category": "VSLaTeX",
-        "icon": "$(history)"
+        "icon": "$(add)"
+      },
+      {
+        "command": "vslatex.reviewCheckpointChanges",
+        "title": "Review Changes Since Checkpoint",
+        "category": "VSLaTeX",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "vslatex.acceptAllChanges",
+        "title": "Accept All Changes Since Checkpoint",
+        "category": "VSLaTeX",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "vslatex.revertAllChanges",
+        "title": "Revert All Changes to Checkpoint",
+        "category": "VSLaTeX",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "vslatex.diffChangedFile",
+        "title": "Review File Diff",
+        "category": "VSLaTeX",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "vslatex.acceptChangedFile",
+        "title": "Accept File Changes",
+        "category": "VSLaTeX",
+        "icon": "$(check)"
+      },
+      {
+        "command": "vslatex.revertChangedFile",
+        "title": "Revert File to Checkpoint",
+        "category": "VSLaTeX",
+        "icon": "$(discard)"
       },
       {
         "command": "vslatex.compareSnapshot",
@@ -497,6 +533,21 @@
           "group": "navigation@1"
         },
         {
+          "command": "vslatex.reviewCheckpointChanges",
+          "when": "view == vslatex.historyView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vslatex.acceptAllChanges",
+          "when": "view == vslatex.historyView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vslatex.revertAllChanges",
+          "when": "view == vslatex.historyView",
+          "group": "navigation@4"
+        },
+        {
           "command": "vslatex.comments.toggleResolved",
           "when": "view == vslatex.commentsView",
           "group": "navigation@1"
@@ -532,6 +583,16 @@
           "command": "vslatex.deleteSnapshot",
           "when": "view == vslatex.historyView && viewItem == snapshot",
           "group": "inline@3"
+        },
+        {
+          "command": "vslatex.acceptChangedFile",
+          "when": "view == vslatex.historyView && viewItem == changedFile",
+          "group": "inline@1"
+        },
+        {
+          "command": "vslatex.revertChangedFile",
+          "when": "view == vslatex.historyView && viewItem == changedFile",
+          "group": "inline@2"
         },
         {
           "command": "vslatex.comments.resolve",
@@ -634,6 +695,66 @@
         "key": "ctrl+shift+m",
         "mac": "cmd+shift+m",
         "when": "editorTextFocus && editorLangId == latex"
+      },
+      {
+        "command": "vslatex.openTableWizard",
+        "key": "ctrl+alt+t",
+        "mac": "cmd+alt+t",
+        "when": "editorLangId == latex"
+      },
+      {
+        "command": "vslatex.insertFigure",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "editorLangId == latex"
+      },
+      {
+        "command": "vslatex.wordCount",
+        "key": "ctrl+alt+w",
+        "mac": "cmd+alt+w",
+        "when": "editorLangId == latex"
+      },
+      {
+        "command": "vslatex.newFromTemplate",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.cleanAux",
+        "key": "ctrl+alt+c",
+        "mac": "cmd+alt+c",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.exportZip",
+        "key": "ctrl+alt+z",
+        "mac": "cmd+alt+z",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.showLogs",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.checkEnvironment",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.saveSnapshot",
+        "key": "ctrl+alt+s",
+        "mac": "cmd+alt+s",
+        "when": "editorLangId == latex || editorLangId == bibtex"
+      },
+      {
+        "command": "vslatex.reviewCheckpointChanges",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorLangId == latex || editorLangId == bibtex"
       }
     ],
     "configuration": {
@@ -777,7 +898,12 @@
         "vslatex.history.autoSnapshotOnCompile": {
           "type": "boolean",
           "default": false,
-          "description": "Automatically save a local history snapshot on each successful compile."
+          "description": "Automatically save a local history checkpoint on each successful compile."
+        },
+        "vslatex.history.autoCheckpointOnExternalEdit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically save a pre-edit local checkpoint (stored outside Google Drive in VS Code AppData) when an external tool or AI agent modifies a .tex/.bib file on disk."
         },
         "vslatex.history.maxSnapshots": {
           "type": "number",

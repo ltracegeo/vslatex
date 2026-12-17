@@ -23,9 +23,9 @@
   - **Visual Table Editor** (interactive grid with booktabs/borders & live LaTeX generation).
   - **Insert Figure Wizard** & **Bibliography Manager**.
   - **Project Templates** (Academic Article, IEEE Conference, Beamer Presentation, Modern CV, Multi-File Thesis, Homework).
-- **Word Count, Local History & Export**:
+- **Word Count, Drive-Safe Checkpoints & Export**:
   - Built-in LaTeX-aware Word Counter (body, headers, captions, math counts) + status bar counter.
-  - Offline **Local History Snapshots** with side-by-side VS Code diffing & one-click restore.
+  - **Drive-Safe Local Checkpoints & Agent Change Review**: Stores snapshots in VS Code's local AppData storage (never inside Google Drive), automatically creates a pre-edit checkpoint when an AI agent or external tool modifies `.tex`/`.bib` files on disk, and lets you review all changed files in a multi-file diff with per-file **Accept** / **Revert** controls.
   - **Download Source (.zip)** pure-TypeScript project archiver.
 - **File-Synced Inline Review Comments (Google Drive for Desktop / Local Sync)**:
   - Native VS Code gutter `+` inline comment threads on `.tex` and `.bib` files (reply, edit, delete, resolve/reopen) plus a **Review Comments** sidebar view.

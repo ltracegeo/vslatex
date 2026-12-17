@@ -110,8 +110,8 @@ export class CompilerViewProvider implements vscode.WebviewViewProvider {
 </head>
 <body>
   <div class="btn-row">
-    <button class="primary" id="compileBtn">▶ Recompile</button>
-    <button id="previewBtn" title="Open PDF Preview">📄 PDF</button>
+    <button class="primary" id="compileBtn" data-tip="Compile LaTeX Project" data-key="B">▶ Recompile</button>
+    <button id="previewBtn" data-tip="Open Live PDF Preview" data-key="V">📄 PDF</button>
   </div>
 
   <div class="field">
@@ -148,18 +148,24 @@ export class CompilerViewProvider implements vscode.WebviewViewProvider {
 
   <div class="section-title">Project Actions</div>
   <div class="action-grid">
-    <button data-cmd="vslatex.openTableWizard">▦ Table Editor</button>
-    <button data-cmd="vslatex.insertFigure">🖼 Insert Figure</button>
-    <button data-cmd="vslatex.wordCount">∑ Word Count</button>
-    <button data-cmd="vslatex.newFromTemplate">✦ Template</button>
-    <button data-cmd="vslatex.cleanAux">🗑 Clean Aux</button>
-    <button data-cmd="vslatex.exportZip">📦 Export ZIP</button>
-    <button data-cmd="vslatex.showLogs">📋 Logs</button>
-    <button data-cmd="vslatex.checkEnvironment">⚙ Check TeX</button>
+    <button data-cmd="vslatex.openTableWizard" data-tip="Open Visual Table Editor" data-key="T">▦ Table Editor</button>
+    <button data-cmd="vslatex.insertFigure" data-tip="Open Insert Figure Wizard" data-key="F">🖼 Insert Figure</button>
+    <button data-cmd="vslatex.wordCount" data-tip="Show LaTeX Word Count" data-key="W">∑ Word Count</button>
+    <button data-cmd="vslatex.newFromTemplate" data-tip="New Project from Template" data-key="N">✦ Template</button>
+    <button data-cmd="vslatex.cleanAux" data-tip="Clean Auxiliary Build Files" data-key="C">🗑 Clean Aux</button>
+    <button data-cmd="vslatex.exportZip" data-tip="Download Project Source as ZIP" data-key="Z">📦 Export ZIP</button>
+    <button data-cmd="vslatex.showLogs" data-tip="Show Compiler Logs & Errors" data-key="L">📋 Logs</button>
+    <button data-cmd="vslatex.checkEnvironment" data-tip="Check TeX Distribution & Tools" data-key="K">⚙ Check TeX</button>
   </div>
 
   <script>
     const vscode = acquireVsCodeApi();
+    const modPrefix = /Mac|iPhone|iPad/i.test(navigator.platform) ? 'Cmd+Alt+' : 'Ctrl+Alt+';
+    document.querySelectorAll('[data-tip]').forEach((el) => {
+      const tip = el.dataset.tip;
+      const key = el.dataset.key;
+      el.title = key ? tip + ' (' + modPrefix + key + ')' : tip;
+    });
     document.getElementById('compileBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'vslatex.compile' }));
     document.getElementById('previewBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'vslatex.viewPdf' }));
     document.getElementById('changeMainBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'vslatex.selectMainFile' }));
