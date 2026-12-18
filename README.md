@@ -4,7 +4,7 @@
 
 ### The Complete Offline LaTeX IDE for Visual Studio Code
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/LTrace.vslatex?label=VS%20Marketplace&color=4f9c45)](https://marketplace.visualstudio.com/items?itemName=LTrace.vslatex)
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/LTrace.vslatex.svg?label=VS%20Marketplace&color=4f9c45)](https://marketplace.visualstudio.com/items?itemName=LTrace.vslatex)
 [![Open VSX](https://img.shields.io/open-vsx/v/LTrace/vslatex?label=Open%20VSX&color=4f9c45)](https://open-vsx.org/extension/LTrace/vslatex)
 [![Build & Test](https://github.com/ltracegeo/vslatex/actions/workflows/ci.yml/badge.svg)](https://github.com/ltracegeo/vslatex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/ltracegeo/vslatex/blob/main/LICENSE)
